@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>PhoneRecord Transcriber</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d31;--line:#28334c;--text:#f4f6fb;--muted:#a8b2c7;--accent:#7c9cff;--green:#43c994;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172443 0,#0b1020 55%);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;padding:24px 14px}
+main{width:min(760px,100%);margin:0 auto}.top{margin:22px 0 24px}.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}h1{font-size:clamp(28px,6vw,42px);line-height:1.1;margin:8px 0}p{color:var(--muted);margin:8px 0}.panel{background:rgba(21,29,49,.94);border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 16px 45px #0003}.field{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}input{width:100%;border:1px solid #3b4968;border-radius:12px;background:#0d1528;color:var(--text);padding:14px;font:inherit;outline:none}input:focus{border-color:var(--accent)}button{width:100%;border:0;border-radius:12px;background:var(--accent);color:#091126;font-weight:800;font-size:16px;padding:15px;margin-top:14px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.status{display:flex;align-items:center;gap:10px;font-weight:700}.dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}.dot.ok{background:var(--green)}.dot.bad{background:var(--red)}.hint{font-size:13px}.segment{padding:13px 0;border-top:1px solid var(--line)}.segment:first-child{border-top:0}.meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:5px}.speaker{color:var(--accent);font-weight:800}.transcript{white-space:pre-wrap;overflow-wrap:anywhere}.error{color:var(--red)}.hidden{display:none}.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:3px 9px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+ <header class="top">
+  <div class="eyebrow">Oriant · PhoneRecord</div>
+  <h1>Расшифровка звонков</h1>
+  <p>Тестовая расшифровка одной записи на русском языке с разделением диалога по собеседникам.</p>
+ </header>
+ <section class="panel">
+  <div class="status"><span class="dot" id="healthDot"></span><span id="healthText">Проверяем подключение…</span></div>
+  <p class="hint">API-ключ AssemblyAI остаётся в Supabase. Здесь используется отдельный код доступа к сайту.</p>
+  <label class="field" for="accessToken">Код доступа</label>
+  <input id="accessToken" type="password" autocomplete="current-password" placeholder="Вставь код доступа из инструкции">
+  <button id="startBtn">Расшифровать тестовый звонок</button>
+  <p id="message" class="hint" role="status"></p>
+ </section>
+ <section class="panel hidden" id="resultPanel">
+  <div class="status"><span class="dot" id="resultDot"></span><span id="resultTitle">Результат</span></div>
+  <p id="recordMeta" class="hint"></p>
+  <div id="segments"></div>
+  <div id="fullText" class="transcript"></div>
+ </section>
+ <p class="hint" style="text-align:center">Пока доступна только одна тестовая запись. Остальные звонки не запускаются.</p>
+</main>
+<script>
+const API = "https://sgwryxdurvncrqkzlyqs.supabase.co/functions/v1/phonerecord-transcribe";
+const RECORDING_ID = "028c915e-4719-43b3-8a9f-4cf44abe0724";
+const $ = id => document.getElementById(id);
+let polling = false;
+function setHealth(ok, text){$("healthDot").className="dot "+(ok?"ok":"bad");$("healthText").textContent=text;}
+function setMessage(text, bad=false){$("message").textContent=text;$("message").className="hint"+(bad?" error":"");}
+function headers(){return {"Content-Type":"application/json","x-phonerecord-transcribe-key":$("accessToken").value.trim()};}
+async function requestStatus(){
+ const r=await fetch(API+"?action=status&recording_id="+encodeURIComponent(RECORDING_ID),{headers:headers()});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok) throw new Error(data.error||"Не удалось получить статус");
+ return data;
+}
+function render(data){
+ $("resultPanel").classList.remove("hidden");
+ $("recordMeta").textContent=(data.original_filename||"Тестовая запись")+(data.duration_seconds?" · "+Math.round(data.duration_seconds)+" сек.":"");
+ const segments=data.segments||[];
+ $("segments").innerHTML="";
+ if(segments.length){
+  for(const s of segments){
+   const el=document.createElement("div");el.className="segment";
+   const meta=document.createElement("div");meta.className="meta";
+   const who=document.createElement("span");who.className="speaker";who.textContent=s.speaker_label||"Собеседник";
+   const time=document.createElement("span");time.textContent=Number(s.start_seconds||0).toFixed(1)+"–"+Number(s.end_seconds||0).toFixed(1)+" сек.";
+   const text=document.createElement("div");text.className="transcript";text.textContent=s.text||"";
+   meta.append(who,time);el.append(meta,text);$("segments").append(el);
+  }
+  $("fullText").textContent="";
+ } else {
+  $("fullText").textContent=data.transcript_text||"";
+ }
+ const state=data.status;
+ $("resultDot").className="dot "+(state==="completed"?"ok":state==="failed"?"bad":"");
+ $("resultTitle").textContent=state==="completed"?"Расшифровка готова":state==="failed"?"Ошибка обработки":"Статус: "+state;
+ if(data.error_text){$("fullText").textContent=data.error_text;}
+}
+async function checkHealth(){
+ try{const r=await fetch(API+"?action=health");const d=await r.json();setHealth(r.ok&&d.assemblyai_key_configured,"Supabase подключён · AssemblyAI "+(d.assemblyai_key_configured?"подключён":"не настроен"));}
+ catch{setHealth(false,"Не удалось связаться с Supabase");}
+}
+async function poll(){
+ if(polling)return;polling=true;
+ try{
+  for(let i=0;i<180;i++){
+   const data=await requestStatus();render(data);
+   if(data.status==="completed"){setMessage("Готово. Проверь, правильно ли разделены голоса.");return;}
+   if(data.status==="failed"){setMessage(data.error_text||"Не удалось расшифровать запись.",true);return;}
+   setMessage("Обработка идёт. Обновляем результат автоматически…");
+   await new Promise(resolve=>setTimeout(resolve,5000));
+  }
+  setMessage("Обработка ещё продолжается. Нажми кнопку «Проверить статус» позже.");
+ }catch(e){setMessage(e.message,true);}
+ finally{polling=false;$("startBtn").disabled=false;$("startBtn").textContent="Проверить статус";}
+}
+$("startBtn").addEventListener("click",async()=>{
+ const token=$("accessToken").value.trim();
+ if(!token){setMessage("Введи код доступа.",true);return;}
+ $("startBtn").disabled=true;$("startBtn").textContent="Отправляем запрос…";setMessage("");
+ try{
+  const r=await fetch(API,{method:"POST",headers:headers(),body:JSON.stringify({recording_id:RECORDING_ID})});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok&&r.status!==409)throw new Error(data.error||"Не удалось запустить расшифровку");
+  setMessage(r.status===409?"Запись уже отправлялась или расшифрована. Проверяем результат…":"Запись отправлена на расшифровку.");
+  await poll();
+ }catch(e){setMessage(e.message,true);$("startBtn").disabled=false;$("startBtn").textContent="Повторить запуск";}
+});
+checkHealth();
+</script>
+</body>
+</html>
