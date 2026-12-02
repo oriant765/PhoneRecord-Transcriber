@@ -66,7 +66,7 @@ function fmtDuration(v){if(v==null)return "Длительность неизве
 function show(view){$("home").classList.toggle("hidden",view!=="home");$("callsView").classList.toggle("hidden",view!=="calls");$("transcriptView").classList.toggle("hidden",view!=="transcript");}
 function initials(s){return String(s||"?").trim().slice(0,1).toUpperCase();}
 function renderArchive(){
- const contacts=archive.contacts||[],numbers=archive.unassigned||[];
+ const contacts=(archive.contacts||[]).filter(c=>Number(c.calls_count)>0),numbers=archive.unassigned||[];
  $("stats").innerHTML='<div class="stat"><b>'+contacts.length+'</b>контактов</div><div class="stat"><b>'+numbers.length+'</b>номеров без контакта</div><div class="stat"><b>'+archive.total_recordings+'</b>всего звонков</div>';
  $("contactCount").textContent=contacts.length+" шт."; $("numberCount").textContent=numbers.length+" шт.";
  $("contacts").innerHTML=contacts.length?contacts.map(c=>'<button class="item" data-contact="'+esc(c.id)+'"><div class="itemtop"><div class="avatar">'+esc(initials(c.display_name))+'</div><div><div class="itemname">'+esc(c.display_name)+'</div>'+(c.label?'<div class="tag">'+esc(c.label)+'</div>':'')+'</div></div><div class="phone">'+esc((c.phones||[]).join(" · "))+'</div><div class="itemmeta"><span>'+c.calls_count+' звонков</span><span>'+(c.latest_call?esc(fmtDate(c.latest_call)):"Нет звонков")+'</span></div></button>').join(""):'<div class="empty">Контактов пока нет</div>';
