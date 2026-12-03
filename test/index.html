@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#160d2b">
+<title>Oriant — тест транскрибации</title>
+<style>
+:root{color-scheme:dark;--bg:#10091d;--panel:#1b1230;--line:#392858;--text:#f7f1ff;--muted:#b9a9d2;--purple:#a879ff;--green:#73ddb3;--red:#ff8caa}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 12% -10%,#49266f 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;padding:24px 14px}
+main{width:min(720px,100%);margin:auto}header{padding:10px 4px 20px}.eyebrow{color:#d28bff;font-size:11px;font-weight:850;letter-spacing:.18em}h1{font-size:clamp(28px,6vw,40px);line-height:1.1;margin:8px 0}.sub,.muted{color:var(--muted)}.panel{background:linear-gradient(145deg,#25193d,#19112b);border:1px solid var(--line);border-radius:20px;padding:20px;margin:14px 0}.field{display:block;color:var(--muted);font-size:13px;margin:15px 0 6px}input{width:100%;border:1px solid #554078;border-radius:12px;background:#120b20;color:var(--text);padding:13px;font:inherit}button{border:0;border-radius:12px;padding:13px 17px;font:700 14px system-ui;color:#190d2b;background:linear-gradient(110deg,#9860ed,#c17be9);cursor:pointer}button.secondary{color:var(--text);background:#39245b;border:1px solid #5b4085}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.status{white-space:pre-wrap;overflow-wrap:anywhere;background:#100b1b;border:1px solid #ffffff16;border-radius:12px;padding:14px;margin-top:14px;min-height:52px}.ok{color:var(--green)}.bad{color:var(--red)}code{overflow-wrap:anywhere;color:#ddc8ff}.warning{border-left:3px solid #d28bff;padding-left:12px}.transcript{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.small{font-size:12px}.tag{display:inline-block;border:1px solid #57416f;border-radius:20px;padding:3px 9px;color:#d9c4ff;font-size:12px}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">ORIΛNT · ИЗОЛИРОВАННЫЙ ТЕСТ NEON</div><h1>Транскрибация одного звонка</h1><p class="sub">Тестовая среда. Эта страница отправляет только одну заранее выбранную запись и не содержит пакетного запуска или очистки.</p></header>
+<section class="panel">
+ <div class="tag">Только 1 запись</div>
+ <p><strong>Файл:</strong> 20261202_181157.aac</p>
+ <p><strong>Номер:</strong> 79883103687</p>
+ <p><strong>Recording ID:</strong><br><code id="rid">ec52b840-14f3-4102-9ed4-f92804e39bfb</code></p>
+ <p class="small muted">База: Neon test branch · аудио: Storage старого Supabase Oriant.</p>
+ <label class="field" for="token">PHONERECORD_TRANSCRIBE_TOKEN</label>
+ <input id="token" type="password" autocomplete="off" placeholder="Вставь токен из Secrets проекта oriant-test">
+ <div class="actions"><button id="health" class="secondary">Проверить конфигурацию</button><button id="start">Запустить эту транскрибацию</button><button id="status" class="secondary">Проверить результат</button></div>
+ <div id="message" class="status" role="status">Сначала проверь конфигурацию и введи токен.</div>
+</section>
+<section class="panel"><h2>Результат</h2><div id="meta" class="muted small">Пока нет данных о транскрибации.</div><div id="transcript" class="transcript"></div><div id="segments"></div></section>
+<p class="muted small warning">Токен используется только в запросах из этой вкладки и не сохраняется в браузере или репозитории. Не публикуй ссылку вместе с токеном и не вводи здесь другие секреты.</p>
+</main>
+<script>
+const API="https://kzezuaziblfphjczbbit.supabase.co/functions/v1/phonerecord-transcribe";
+const RECORDING_ID="ec52b840-14f3-4102-9ed4-f92804e39bfb";
+const $=id=>document.getElementById(id);
+function say(message,kind=""){ $("message").textContent=message; $("message").className="status "+kind; }
+function headers(){const token=$("token").value.trim();if(!token)throw new Error("Сначала введи PHONERECORD_TRANSCRIBE_TOKEN.");return {"x-phonerecord-transcribe-key":token,"content-type":"application/json"};}
+async function request(url,options={}){const response=await fetch(API+url,{...options,cache:"no-store"});const data=await response.json().catch(()=>({error:"Сервер вернул не JSON"}));if(!response.ok)throw new Error(data.error||("HTTP "+response.status));return data;}
+async function health(){ $("health").disabled=true;say("Проверяю тестовую Edge Function…");try{const d=await request("?action=health");const lines=["Edge Function отвечает.", "AssemblyAI key: "+(d.assemblyai_key_configured?"настроен":"НЕ НАСТРОЕН"),"Neon: "+(d.neon_configured?"подключён":"НЕ ПОДКЛЮЧЁН")];say(lines.join("\n"),d.assemblyai_key_configured&&d.neon_configured?"ok":"bad");}catch(e){say(e.message,"bad");}finally{$("health").disabled=false;}}
+async function start(){let h;try{h=headers();}catch(e){say(e.message,"bad");return;}if(!confirm("Отправить на AssemblyAI только один звонок 20261202_181157.aac?"))return;$("start").disabled=true;say("Отправляю одну запись на транскрибацию…");try{const d=await request("",{method:"POST",headers:h,body:JSON.stringify({recording_id:RECORDING_ID})});say("Задание принято.\nСтатус: "+d.status+"\nID записи: "+d.recording_id+"\nID задания AssemblyAI: "+(d.transcript_id||"не указан"),"ok");}catch(e){say(e.message,"bad");}finally{$("start").disabled=false;}}
+async function checkStatus(){let h;try{h=headers();}catch(e){say(e.message,"bad");return;}$("status").disabled=true;say("Получаю статус и результат из Neon…");try{const d=await request("?action=status&recording_id="+encodeURIComponent(RECORDING_ID),{headers:h});$("meta").textContent="Файл: "+d.original_filename+" · статус: "+d.status+" · обновлено: "+(d.updated_at||"—")+(d.duration_seconds!=null?" · длительность: "+d.duration_seconds+" сек":"")+(d.error_text?" · ошибка: "+d.error_text:"");$("transcript").textContent=d.transcript_text||"";$("segments").innerHTML="";if(Array.isArray(d.segments)&&d.segments.length){const title=document.createElement("h3");title.textContent="Сегменты ("+d.segments.length+")";$("segments").append(title);for(const s of d.segments){const el=document.createElement("div");el.className="status";const who=s.speaker_label?s.speaker_label+" · ":"";el.textContent=who+Number(s.start_seconds||0).toFixed(1)+"–"+Number(s.end_seconds||0).toFixed(1)+" сек\n"+s.text;$("segments").append(el);}}say("Статус получен: "+d.status,"ok");}catch(e){say(e.message,"bad");}finally{$("status").disabled=false;}}
+$("health").addEventListener("click",health);$("start").addEventListener("click",start);$("status").addEventListener("click",checkStatus);
+health();
+</script></body></html>
