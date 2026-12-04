@@ -93,7 +93,7 @@ function renderCalls(){
 }
 async function openTranscript(c){
  show("transcript");$("transcriptTitle").textContent=c.original_filename||"Разговор";$("transcriptMeta").textContent=fmtDate(c.recorded_at||c.created_at)+" · "+fmtDuration(c.duration_seconds);$("transcriptBody").innerHTML='<div class="loading">Загружаем расшифровку…</div>';
- try{const d=await api("?action=status&recording_id="+encodeURIComponent(c.id));if(d.status!=="completed"&&!d.transcript_text){$("transcriptBody").innerHTML='<div class="empty">'+(d.status==="failed"?"Не удалось обработать запись: "+esc(d.error_text||"ошибка"):"Расшифровка ещё обрабатывается. Попробуйте позже.")+'</div>';return;}
+ try{const d=await api("?action=status&recording_id="+encodeURIComponent(c.id));if(d.status!=="completed"&&!d.transcript_text){$("transcriptBody").innerHTML='<div class="empty">'+(d.status==="failed"?"Не удалось обработать запись: "+esc(d.error_text||"ошибка"):d.status==="uploaded"?"Запись загружена, но транскрибация для неё ещё не запускалась.":"Расшифровка ещё обрабатывается. Попробуйте позже.")+'</div>';return;}
  const seg=d.segments||[];if(seg.length){$("transcriptBody").innerHTML=seg.map(s=>'<div class="segment"><div class="segmeta"><span class="speaker">'+esc(s.speaker_label||"Собеседник")+'</span><span>'+fmtClock(s.start_seconds)+' – '+fmtClock(s.end_seconds)+'</span></div><div class="words">'+esc(s.text)+'</div></div>').join("");}
  else $("transcriptBody").innerHTML='<div class="words">'+esc(d.transcript_text||"Для этой записи текст пока отсутствует.")+'</div>';
  }catch(e){$("transcriptBody").innerHTML='<div class="empty error">'+esc(e.message)+'</div>';}
