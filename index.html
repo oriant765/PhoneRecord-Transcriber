@@ -116,7 +116,7 @@ async function openTranscript(c){
 }
 function fmtClock(v){const n=Math.max(0,Math.floor(Number(v)||0));return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");}
 function logout(){token="";archive=null;$("app").classList.add("hidden");$("login").classList.remove("hidden");$("token").value="";}
-async function login(){token=$("token").value.trim();if(!token){$("loginMsg").textContent="Введите код доступа";return;}$("loginBtn").disabled=true;$("loginMsg").textContent="Проверяем доступ…";try{archive=await api("?action=archive");$("login").classList.add("hidden");$("app").classList.remove("hidden");renderArchive();}catch(e){token="";$("loginMsg").textContent=e.message;}finally{$("loginBtn").disabled=false;}}
+async function login(){token=$("token").value.trim();if(!token){$("loginMsg").textContent="Введите код доступа";return;}$("loginBtn").disabled=true;$("loginMsg").textContent="Проверяем доступ…";try{archive=await api("?action=archive");$("login").classList.add("hidden");$("app").classList.remove("hidden");renderArchive();await loadQueue();}catch(e){token="";$("loginMsg").textContent=e.message;}finally{$("loginBtn").disabled=false;}}
 $("loginBtn").addEventListener("click",login);$("token").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
 $("refreshBtn").addEventListener("click",loadArchive);$("batchBtn").addEventListener("click",runBatch);$("search").addEventListener("input",filterHome);
 $("backHome").addEventListener("click",()=>show("home"));$("backCalls").addEventListener("click",()=>{show("calls");renderCalls();});
